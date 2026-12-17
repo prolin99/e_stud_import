@@ -1,0 +1,192 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+   e_stud_import 前台介面（參考 tadnews：modern-clean + 青黛深藍 WCAG AAA 高對比配色）
+   所有規則限定在 .mod-estud-front 內，不影響 XOOPS 全站佈景樣式
+   ========================================================================== */
+.mod-estud-front {
+    --mod-primary: #0a3d91;
+    --mod-primary-hover: #08306f;
+    --mod-panel-bg: #f8f9fa;
+    --mod-soft-bg: #f4f7fb;
+    --mod-surface: #ffffff;
+    --mod-border: #dce3ec;
+    --mod-text: #1f2937;
+    --mod-muted: #4d4d4d;
+    --mod-success: #0f5132;
+    --mod-success-hover: #0a3b24;
+    --mod-warning: #ffc107;
+    --mod-warning-hover: #e0a800;
+    --mod-danger: #8b0000;
+    --mod-danger-hover: #6b0000;
+    --mod-info-bg: #eef4fb;
+    --mod-info-text: #0a3d91;
+
+    color: var(--mod-text);
+    padding-block: 0.5rem 1.5rem;
+}
+
+.mod-estud-front .mod-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.mod-estud-front .mod-page-title {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+    font-weight: 700;
+    color: var(--mod-primary);
+    line-height: 1.35;
+}
+
+.mod-estud-front .mod-section-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--mod-primary);
+}
+
+.mod-estud-front .mod-panel {
+    background-color: var(--mod-panel-bg);
+    border: 1px solid var(--mod-border);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.mod-estud-front .mod-table-wrap {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    border-radius: 0.5rem;
+}
+
+.mod-estud-front .mod-table-wrap:focus-visible {
+    outline: 3px solid var(--mod-primary);
+    outline-offset: 2px;
+}
+
+.mod-estud-front .mod-table,
+.mod-estud-front .table.mod-table {
+    width: 100%;
+    margin-bottom: 0;
+    border-collapse: collapse;
+    background-color: var(--mod-surface);
+}
+
+.mod-estud-front .mod-table caption {
+    caption-side: top;
+    color: var(--mod-muted);
+    font-weight: 600;
+    padding: 0.5rem 0;
+}
+
+.mod-estud-front .mod-table thead th {
+    background-color: var(--mod-soft-bg);
+    color: var(--mod-primary);
+    font-weight: 700;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 2px solid var(--mod-border);
+    padding: 0.8rem 0.75rem;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.mod-estud-front .mod-table tbody th,
+.mod-estud-front .mod-table tbody td {
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid var(--mod-border);
+    padding: 0.8rem 0.75rem;
+    vertical-align: middle;
+    line-height: 1.6;
+}
+
+.mod-estud-front .mod-table tbody tr:hover {
+    background-color: rgba(10, 61, 145, 0.04);
+}
+
+.mod-estud-front .mod-meta-muted {
+    color: var(--mod-muted);
+    font-size: 0.9rem;
+}
+
+.mod-estud-front .mod-empty {
+    background-color: var(--mod-panel-bg);
+    color: var(--mod-muted);
+    border-radius: 0.5rem;
+    padding: 1.75rem 1rem;
+    text-align: center;
+}
+
+/* 按鈕無障礙 44x44 觸控目標與 AAA 高對比 */
+.mod-estud-front .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.45rem 0.95rem;
+    line-height: 1.25;
+    font-weight: 500;
+    border-radius: 0.425rem;
+    text-decoration: none;
+}
+
+.mod-estud-front .btn-primary,
+.mod-estud-front a.btn-primary {
+    background-color: var(--mod-primary);
+    border-color: var(--mod-primary);
+    color: #ffffff !important;
+}
+
+.mod-estud-front .btn-primary:hover,
+.mod-estud-front a.btn-primary:hover {
+    background-color: var(--mod-primary-hover);
+    border-color: var(--mod-primary-hover);
+    color: #ffffff !important;
+}
+
+.mod-estud-front .btn-success,
+.mod-estud-front a.btn-success {
+    background-color: var(--mod-success);
+    border-color: var(--mod-success);
+    color: #ffffff !important;
+}
+
+.mod-estud-front .btn-success:hover,
+.mod-estud-front a.btn-success:hover {
+    background-color: var(--mod-success-hover);
+    border-color: var(--mod-success-hover);
+    color: #ffffff !important;
+}
+
+.mod-estud-front .btn-info,
+.mod-estud-front a.btn-info {
+    background-color: var(--mod-info-bg);
+    border-color: var(--mod-primary);
+    color: var(--mod-primary) !important;
+}
+
+.mod-estud-front .btn-info:hover,
+.mod-estud-front a.btn-info:hover {
+    background-color: var(--mod-primary);
+    border-color: var(--mod-primary);
+    color: #ffffff !important;
+}
+
+.mod-estud-front a:focus-visible,
+.mod-estud-front .btn:focus-visible,
+.mod-estud-front .form-control:focus-visible,
+.mod-estud-front .form-select:focus-visible {
+    outline: 3px solid var(--mod-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}

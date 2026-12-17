@@ -6,50 +6,45 @@
 // ------------------------------------------------------------------------- //
 
 /*-----------引入檔案區--------------*/
-//樣版
-$xoopsOption['template_main'] = "e_s_adm_staff.tpl";
-include_once "header.php";
-include_once "../function.php";
+$xoopsOption['template_main'] = 'e_s_adm_staff.tpl';
+include_once __DIR__ . '/header.php';
+include_once dirname(__DIR__) . '/function.php';
 
 /*-----------function區--------------*/
-  //取得職稱陣列(由偏好中取得)
-  $staff = get_staff_list() ;
-  $data['staff'] =$staff['id'] ;				//代號取名稱
-  $data['staff_job2id'] =$staff['job'] ;		//名稱取代號
-  //	取得級任代號
-  $data['staff_class_id'] = $staff['class_tid'] ;
-  //  科任代號
-  $data['staff_sect_id'] = $staff['sect_tid'] ;
+$data = [];
 
-  //校內教師群組代號
-  $teach_group_id = $xoopsModuleConfig['es_studs_teacher_group']  ;
+// 取得職稱陣列 (由偏好中取得)
+$staff                  = get_staff_list();
+$data['staff']          = $staff['id'];
+$data['staff_job2id']   = $staff['job'];
+$data['staff_class_id'] = $staff['class_tid'];
+$data['staff_sect_id']  = $staff['sect_tid'];
 
-  //教師名冊
-  $data['teacher_list'] =get_teacher_list($teach_group_id) ;
-  //	 var_dump($data['teacher_list'] ) ;
+// 校內教師群組代號
+$teach_group_id       = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
+$data['teacher_list'] = get_teacher_list($teach_group_id);
 
+$user_staff_id  = [];
+$user_staff_job = [];
+$staff_user_id  = [];
 
-  //已指定，呈現中文名稱
-  foreach ($data['teacher_list'] as $uid => $user ) {
-	//
-	$job_arr = preg_split('/[-]/' , $user['staff']) ;
-	$user_staff_id[$uid] = $job_arr[0] ;	//代號
-	$user_staff_job[$uid] = $job_arr[1] ;	//職稱
-	if (substr($job_arr[0],3,1) ==1 )  {
-		$staff_user_id[$job_arr[0]]=$uid ; 	//唯一
-	}
-  }
+foreach ($data['teacher_list'] as $uid => $user) {
+    $staff_raw = (string) ($user['staff'] ?? '');
+    if ('' !== $staff_raw && false !== strpos($staff_raw, '-')) {
+        $job_arr              = explode('-', $staff_raw, 2);
+        $user_staff_id[$uid]  = trim((string) ($job_arr[0] ?? ''));
+        $user_staff_job[$uid] = trim((string) ($job_arr[1] ?? ''));
+        if (strlen($user_staff_id[$uid]) >= 4 && '1' === substr($user_staff_id[$uid], 3, 1)) {
+            $staff_user_id[$user_staff_id[$uid]] = $uid;
+        }
+    }
+}
 
-
-
-	$data['user_staff_id'] = $user_staff_id ;
-	$data['user_staff_job'] = $user_staff_job ;
-	$data['staff_user_id'] = $staff_user_id ;
+$data['user_staff_id']  = $user_staff_id;
+$data['user_staff_job'] = $user_staff_job;
+$data['staff_user_id']  = $staff_user_id;
 
 /*-----------秀出結果區--------------*/
-$xoopsTpl->assign( "data" , $data ) ;
+$xoopsTpl->assign('data', $data);
 
-
-include_once 'footer.php';
-
-?>
+include_once __DIR__ . '/footer.php';

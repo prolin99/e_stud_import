@@ -1,47 +1,96 @@
-<div class="container-fluid">
-    <form   method='post' >
-    <fieldset>
-    <legend>選擇班級</legend>
-    <div class="row">
-    <span class="col-1">班級：</span>
-    <{html_options name=class_id  options=$data.class_name_list_c  selected=$data.select_class_id  onchange="submit();"  class="col-2" }><br />
+<div class="container-fluid mod-estud-admin">
+    <div class="mod-page-header">
+        <h1 class="mod-page-title">網頁樣式匯出</h1>
     </div>
-    <div class="row">
-      <span class="col-2">個人樣版：</span>
-	    <input type="text" name="tpl"  class="col-8" value="<{$tpl_str}>"  title="修改後，還要按下更新鍵" >
+
+    <div class="mod-panel">
+        <form method="post" action="students_web.php">
+            <fieldset>
+                <legend class="mod-section-title mb-3">選擇班級與輸出樣版</legend>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4 col-lg-3">
+                        <label for="class_id" class="form-label fw-semibold">班級</label>
+                        <{html_options name=class_id id="class_id" class="form-select" options=$data.class_name_list_c selected=$data.select_class_id}>
+                    </div>
+                    <div class="col-md-8 col-lg-9">
+                        <label for="tpl" class="form-label fw-semibold">個人樣版</label>
+                        <input type="text" id="tpl" name="tpl" class="form-control" value="<{$tpl_str|default:''|escape:'html'}>" aria-describedby="tpl_vars_help">
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="notable" value="notable" name="notable" <{if $Notable|default:false}>checked<{/if}>>
+                        <label class="form-check-label" for="notable">不使用表格（純逐行輸出）</label>
+                    </div>
+                    <button class="btn btn-primary" value="更新" name="act_renew" type="submit">
+                        <i class="fa fa-refresh" aria-hidden="true"></i> 更新預覽
+                    </button>
+                </div>
+
+                <div id="tpl_vars_help" class="mod-hint mb-0">
+                    <strong>可用變數代碼：</strong>
+                    <code>__class_id</code> 班級代號、
+                    <code>__sitid</code> 座號、
+                    <code>__00sitid</code> 座號(補0二位數)、
+                    <code>__name</code> 學生姓名、
+                    <code>__00name</code> 學生姓名(*同學)、
+                    <code>__person_id</code> 身份證號、
+                    <code>__birthday</code> 生日、
+                    <code>__stud_id</code> 學生代號、
+                    <code>__parent</code> 學生監護人、
+                    <code>__00paren</code> 學生監護人(*家長)、
+                    <code>__sex</code> 性別代碼
+                </div>
+            </fieldset>
+        </form>
     </div>
-<div class="row">
-    <div class='col-5'>
-        <label class="checkbox col-8"><input type="checkbox" value="notable" name="notable"  <{if ($Notable)}>checked<{/if}>>不使用表格</label>
-        <button class="btn btn-primary  "   value="更新" name="act_renew" type="submit">更新</button>
+
+    <div class="mod-panel">
+        <label for="preset_tpl_list" class="mod-section-title d-block mb-2">偏好設定中保留的常用樣式</label>
+        <textarea id="preset_tpl_list" class="form-control" rows="4" readonly aria-label="偏好設定中保留的常用樣式"><{foreach key=t_key item=list from=$tpl_list}><{$list}>
+<{/foreach}></textarea>
     </div>
-  </div>
-	<div class="alert alert-info ">
-	__class_id 班級代號 ,
-__sitid 座號  ,
-__00sitid 座號(補0二位數) ,
-__name 學生姓名 ,
-__00name 學生姓名(*同學) ,
-__person_id 身份証號 ,
-__birthday 生日 ,
-__stud_id 學生代號 ,
-__parent 學生監護人 ,
-__00paren 學生監護人(*家長) ,
-__sex 性別代碼
-	</div>
 
+    <div class="mod-panel">
+        <h2 class="mod-section-title mb-3"><{$data.class_name_list_c[$data.select_class_id]|default:$data.select_class_id|escape:'html'}> 名冊匯出結果預覽</h2>
+        <div class="mod-table-wrap" tabindex="0" role="region" aria-label="名冊匯出結果預覽">
+            <{$main|default:''}>
+        </div>
+    </div>
 
-
-    </fieldset>
-    </form>
-   <h3>偏好設定中保留常用樣式</h3>
-   <textarea class="col-12" title="可以偏好中設定">
-   <{foreach  key=t_key item=list    from= $tpl_list }>
-  <{$list}>
-   <{/foreach}>
-   </textarea>
-   <h3><{$data.class_name_list_c[$data.select_class_id] }>-名冊匯出結果</h3>
-	<{$main}>
- 	<h3>網頁原始碼</h3>
-	<textarea class="col-10" rows="20" name="dhcp"><{$main}></textarea>
+    <div class="mod-panel">
+        <div class="mod-section-head">
+            <label for="export_source" class="mod-section-title mb-0">網頁原始碼</label>
+            <button type="button" id="btn_copy_source" class="btn btn-info btn-sm">
+                <i class="fa fa-copy" aria-hidden="true"></i> 複製原始碼
+            </button>
+        </div>
+        <div id="copy_status" class="mod-status-bar" role="status" aria-live="polite"></div>
+        <textarea id="export_source" class="form-control font-monospace" rows="16" name="dhcp"><{$main|default:''|escape:'html'}></textarea>
+    </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var btn = document.getElementById('btn_copy_source');
+    var textarea = document.getElementById('export_source');
+    var status = document.getElementById('copy_status');
+    if (btn && textarea) {
+        btn.addEventListener('click', function () {
+            textarea.select();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textarea.value).then(function () {
+                    status.className = 'mod-status-bar is-visible is-ok';
+                    status.textContent = '已複製網頁原始碼到剪貼簿。';
+                });
+            } else {
+                document.execCommand('copy');
+                status.className = 'mod-status-bar is-visible is-ok';
+                status.textContent = '已複製網頁原始碼到剪貼簿。';
+            }
+        });
+    }
+});
+</script>

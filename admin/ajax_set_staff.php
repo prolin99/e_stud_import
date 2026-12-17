@@ -3,71 +3,115 @@
 // 本模組由 prolin 製作
 // 製作日期：2014-04-20
 // $Id:$
-//使用 e_classteacher 資料表 staff  欄位 來記錄職稱 例：360002-級任教師
+// 使用 e_classteacher 資料表 staff 欄位 來記錄職稱 例：360002-級任教師
 // ------------------------------------------------------------------------- //
+use Xmf\Request;
 
 /*-----------引入檔案區--------------*/
-include_once "header.php";
-include_once "../function.php";
+require_once dirname(dirname(dirname(__DIR__))) . '/include/cp_header.php';
+require_once dirname(__DIR__) . '/function.php';
 
-$_GET['id'];
-{
-    $id_array = preg_split('/[_:]/', $_GET['id']);
-    $uid = $id_array[3];
-    $staff_id = $id_array[1];
-    $staff = $staff_id.'-'.addSlashes($_GET['job']);
+$xoopsLogger->activated = false;
+header('Content-Type: application/json; charset=UTF-8');
 
-    //校內教師群組代號
-    $teach_group_id = $xoopsModuleConfig['es_studs_teacher_group'];
+if ('POST' !== Request::getMethod()) {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
-    if (($uid > 0) and    $staff_id) {
-        if ($_GET['do'] == 'del') {
-            //移除職稱
-            $sql = ' update  '.$xoopsDB->prefix('e_classteacher')." set staff='' where uid='$uid'  ";
-            $result = $xoopsDB->queryF($sql) or die($sql.'<br>'.$xoopsDB->error());
+if (!$GLOBALS['xoopsSecurity']->check(false)) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Token 驗證失敗，請重新整理頁面後再試。'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
-            if ($staff_id == '990000') { //把離職條件去除，再加回校內群組中
-                user_in_group($uid, $teach_group_id);
-            }
-        } else {
-            //指定職稱
-            if ($staff_id == '990000') { //離職人員，無職稱，去群組
-                $sql = ' update  '.$xoopsDB->prefix('e_classteacher')." set staff='' where uid='$uid'  ";
-                $result = $xoopsDB->queryF($sql) or die($sql.'<br>'.$xoopsDB->error());
-                //把全部群組移除，只留註冊者
-                user_in_group($uid, $teach_group_id, 'delall');
-                //user_in_group($uid, $teach_group_id ,'del' ) ;
-            } else {
-                //加入職稱加群組
+$uid      = Request::getInt('uid', 0, 'POST');
+$staff_id = trim(Request::getString('staff_id', '', 'POST'));
+$raw_id   = Request::getString('id', '', 'POST');
+$job      = trim(Request::getString('job', '', 'POST'));
+$do       = Request::getString('do', 'set', 'POST');
 
-              //檢查是否已在表中
-                            $sql = ' select uid , staff  from '.$xoopsDB->prefix('e_classteacher')." where uid='$uid'  ";
-                $result = $xoopsDB->queryF($sql);
-                $row = $xoopsDB->fetchArray($result);
-                $guid = $row['uid'];
-                if ($guid) {
-                    $sql = ' update  '.$xoopsDB->prefix('e_classteacher')." set staff='$staff' where uid='$uid'  ";
-                } else {
-                    $sql = ' INSERT INTO '.$xoopsDB->prefix('e_classteacher').
-                         ' (`uid`, `class_id` ,staff )  '.
-                         "  VALUES  ( '$uid' , '$class_id' , '$staff'  )   ";
-                }
-                $result = $xoopsDB->queryF($sql) or die($sql.'<br>'.$xoopsDB->error());
-                user_in_group($uid, $teach_group_id);
-            }
-        }
-
-        //加入群組設定第三字為群組  ---------------------------------------
-        $group_set = substr($staff_id, 2, 1);
-
-        if ($group_set != 0) {
-            if ($_GET['do'] == 'del') {
-                user_in_group($uid, $group_set, 'del');
-            } else {
-                user_in_group($uid, $group_set);
-            }
-        }
-    } else {
-        echo 'insert error  '.$_GET['id'].$sql;
+// 向下相容舊格式 sta_<staff_id>:tea_<uid>
+if (($uid <= 0 || '' === $staff_id) && '' !== $raw_id) {
+    $id_array = preg_split('/[_:]/', $raw_id);
+    if (count($id_array) >= 4) {
+        $staff_id = trim((string) $id_array[1]);
+        $uid      = (int) $id_array[3];
     }
 }
+
+if ($uid <= 0 || '' === $staff_id || !preg_match('/^[A-Za-z0-9]+$/', $staff_id)) {
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'message' => '參數格式錯誤'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$staff_sql      = $xoopsDB->escape($staff_id . '-' . $job);
+$teach_group_id = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
+
+if ('del' === $do) {
+    // 移除職稱
+    $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '' WHERE uid = {$uid}";
+    if (!$xoopsDB->queryF($sql)) {
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => '移除職稱失敗'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ('990000' === $staff_id && $teach_group_id > XOOPS_GROUP_ANONYMOUS) {
+        // 把離職條件去除，再加回校內群組中
+        user_in_group($uid, $teach_group_id, 'add');
+    }
+} else {
+    // 指定職稱
+    if ('990000' === $staff_id) {
+        // 離職人員，無職稱，去群組
+        $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '' WHERE uid = {$uid}";
+        if (!$xoopsDB->queryF($sql)) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => '更新離職人員資料失敗'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        // 把全部群組移除，只留註冊者
+        user_in_group($uid, $teach_group_id, 'delall');
+    } else {
+        // 檢查是否已在表中
+        $sql    = 'SELECT uid, staff FROM ' . $xoopsDB->prefix('e_classteacher') . " WHERE uid = {$uid}";
+        $result = $xoopsDB->queryF($sql);
+        $row    = $result ? $xoopsDB->fetchArray($result) : false;
+        $guid   = $row ? (int) $row['uid'] : 0;
+
+        if ($guid > 0) {
+            $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '{$staff_sql}' WHERE uid = {$uid}";
+        } else {
+            $sql = 'INSERT INTO ' . $xoopsDB->prefix('e_classteacher') . " (`uid`, `class_id`, `staff`) VALUES ({$uid}, '', '{$staff_sql}')";
+        }
+        if (!$xoopsDB->queryF($sql)) {
+            http_response_code(500);
+            echo json_encode(['status' => 'error', 'message' => '設定職稱失敗'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if ($teach_group_id > XOOPS_GROUP_ANONYMOUS) {
+            user_in_group($uid, $teach_group_id, 'add');
+        }
+    }
+}
+
+// 加入群組設定：第三字為群組代號
+$group_set = (int) substr($staff_id, 2, 1);
+if ($group_set > XOOPS_GROUP_ANONYMOUS) {
+    if ('del' === $do) {
+        user_in_group($uid, $group_set, 'del');
+    } else {
+        user_in_group($uid, $group_set, 'add');
+    }
+}
+
+echo json_encode([
+    'status'   => 'ok',
+    'uid'      => $uid,
+    'staff_id' => $staff_id,
+    'do'       => $do,
+    'message'  => ('del' === $do) ? '已移除職稱' : '已設定職稱',
+], JSON_UNESCAPED_UNICODE);

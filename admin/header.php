@@ -25,7 +25,16 @@ if (!isset($xoopsTpl) || !is_object($xoopsTpl)) {
 
 xoops_cp_header();
 
-// Define Stylesheet and JScript
-$xoTheme->addStylesheet(XOOPS_URL . '/modules/' . $xoopsModule->getVar('dirname') . '/css/admin.css');
-//$xoTheme->addScript("browse.php?Frameworks/jquery/jquery.js");
-//$xoTheme->addScript("browse.php?modules/" . $xoopsModule->getVar("dirname") . "/js/admin.js");
+// Define Stylesheet and JScript (參考 tadnews 載入 Bootstrap 樣式與版本控制)
+$mod_dir    = $xoopsModule->getVar('dirname');
+$bootstrap  = $_SESSION['bootstrap'] ?? '5';
+$mod_css_v  = @filemtime(XOOPS_ROOT_PATH . "/modules/{$mod_dir}/css/module.css") ?: 1;
+$adm_css_v  = @filemtime(XOOPS_ROOT_PATH . "/modules/{$mod_dir}/css/admin.css") ?: 1;
+
+$xoTheme->addStylesheet('modules/tadtools/css/iconize.css');
+$xoTheme->addStylesheet(XOOPS_URL . "/modules/tadtools/css/xoops_adm{$bootstrap}.css");
+$xoTheme->addStylesheet("modules/{$mod_dir}/css/module.css?v={$mod_css_v}");
+$xoTheme->addStylesheet("modules/{$mod_dir}/css/admin.css?v={$adm_css_v}");
+
+// 產生全後台頁面與 AJAX 共用的 CSRF Token
+$xoopsTpl->assign('estu_token', $GLOBALS['xoopsSecurity']->createToken());

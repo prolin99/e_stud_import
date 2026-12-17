@@ -1,45 +1,63 @@
 <?php
-/**
+use Xmf\Request;
 
- * User: user
- * Date: 2014/4/16
- * Time: 下午 9:25
- */
 /*-----------引入檔案區--------------*/
-include_once "header.php";
-include_once "../function.php";
+require_once dirname(dirname(dirname(__DIR__))) . '/include/cp_header.php';
+require_once dirname(__DIR__) . '/function.php';
 
-$_GET['mode'] = !$_GET['mode'] ;
+$xoopsLogger->activated = false;
+header('Content-Type: application/json; charset=UTF-8');
 
-if ($_GET['mode']){
-    $gid=XOOPS_GROUP_USERS ;    //註冊者
-    $output_b ="<div> <button  id='show_register' class='btn btn-warning' smode='1' >全部註冊人員(切換)</button></div>" ;
-}else{
-    $gid=$xoopsModuleConfig['es_studs_teacher_group']  ; //校內人員
-    $output_b ="<div> <button  id='show_register' class='btn btn-primary' smode='0' >校內人員(切換)</button></div>" ;
+$current_mode = Request::getInt('mode', 0);
+$next_mode    = $current_mode ? 0 : 1;
+
+if ($next_mode === 1) {
+    $gid        = XOOPS_GROUP_USERS; // 註冊者
+    $btn_class  = 'btn btn-warning btn-sm';
+    $btn_label  = '全部註冊人員（切換為校內人員）';
+    $list_title = '教師列表（全部註冊人員）';
+} else {
+    $gid        = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0); // 校內人員
+    $btn_class  = 'btn btn-primary btn-sm';
+    $btn_label  = '校內人員（切換為全部註冊人員）';
+    $list_title = '教師列表（校內人員）';
 }
 
+$teacher_list = get_teacher_list($gid);
+$items_html   = '';
 
-$teacher_list = get_teacher_list($gid) ;
+foreach ($teacher_list as $uid => $teacher) {
+    $uid_int    = (int) $uid;
+    $name_esc   = htmlspecialchars((string) ($teacher['name'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $uname_esc  = htmlspecialchars((string) ($teacher['uname'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $title_esc  = htmlspecialchars("{$teacher['name']} ({$teacher['uname']})", ENT_QUOTES, 'UTF-8');
+    $staff_raw  = trim((string) ($teacher['staff'] ?? ''));
 
-foreach($teacher_list as $uid => $teacher){
-    if ($teacher['staff']) {
-        //<!-- 已設職稱  -->
-        list($sid,$job) = preg_split('/[-]/',$teacher['staff']) ;
-        $output.=" <span class='col-md-3'><label  id='tea_{$uid}' title='{$teacher['name']}({$teacher['uname']})' name_title='{$teacher['name']}' class='badge badge-default bg-secondary'>" ;
-        $output.="{$teacher['name']}_$job <span class='del' id='sta_$sid:tea_$uid'></span></label> ";
-    	// $output.=" <i class='icon-trash icon-white'></i></span></label> " ;
-        $output.="   <span id='i_{$uid}' class='fa fa-trash del' data_ref='sta_{$sid}:tea_{$uid}'></span> "  ;
-        $output.=" </span>" ;
-    }else {
-        $output.=" <span class='col-md-3'><label  id='tea_{$uid}' title='{$teacher['name']}({$teacher['uname']})' name_title='{$teacher['name']}' class='badge badge-success bg-success'>" ;
-        $output.="{$teacher['name']}" ;
-        $output.="</label><i id='i_{$uid}' ></i>" ;
-        $output.=" </span>" ;
-
+    if ('' !== $staff_raw) {
+        $parts   = explode('-', $staff_raw, 2);
+        $sid_esc = htmlspecialchars(trim((string) ($parts[0] ?? '')), ENT_QUOTES, 'UTF-8');
+        $job_esc = htmlspecialchars(trim((string) ($parts[1] ?? '')), ENT_QUOTES, 'UTF-8');
+        $items_html .= "<div class=\"mod-chip-item\">"
+            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-assigned\" title=\"{$title_esc}\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" aria-pressed=\"false\" disabled>{$name_esc}_{$job_esc}</button>"
+            . "<button type=\"button\" id=\"i_{$uid_int}\" class=\"btn btn-sm btn-danger mod-chip-del del\" data-ref=\"sta_{$sid_esc}:tea_{$uid_int}\" aria-label=\"移除 {$name_esc} 的職稱 {$job_esc}\" title=\"移除職稱\"><i class=\"fa fa-trash\" aria-hidden=\"true\"></i></button>"
+            . "</div>\n";
+    } else {
+        $items_html .= "<div class=\"mod-chip-item\">"
+            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-available\" title=\"{$title_esc}\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" aria-pressed=\"false\">{$name_esc}</button>"
+            . "<button type=\"button\" id=\"i_{$uid_int}\" class=\"btn btn-sm btn-danger mod-chip-del del d-none\" data-ref=\"\" aria-label=\"移除 {$name_esc} 的職稱\" title=\"移除職稱\"><i class=\"fa fa-trash\" aria-hidden=\"true\"></i></button>"
+            . "</div>\n";
     }
-
 }
 
-echo " <div class='row'>
-              <div class='col-md-3'><h4>教師列表</h4></div>$output_b</div>\n $output" ;
+$html = "<div class=\"mod-section-head\">"
+    . "<h2 class=\"mod-section-title\">{$list_title}</h2>"
+    . "<button type=\"button\" id=\"show_register\" class=\"{$btn_class}\" data-mode=\"{$next_mode}\"><i class=\"fa fa-exchange\" aria-hidden=\"true\"></i> {$btn_label}</button>"
+    . "</div>"
+    . "<div class=\"mod-chip-grid\">{$items_html}</div>";
+
+echo json_encode([
+    'status' => 'ok',
+    'mode'   => $next_mode,
+    'count'  => count($teacher_list),
+    'html'   => $html,
+], JSON_UNESCAPED_UNICODE);

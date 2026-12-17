@@ -8,7 +8,7 @@
 //---基本設定---//
 $modversion['name'] = _MI_ESTUDENTS_NAME;			//模組名稱
 #$modversion['version']	= '2.67';				//模組版次
-$modversion['version'] = $_SESSION['xoops_version'] >= 20511 ? '3.1.0-Stable' : '3.1';
+$modversion['version'] = ($_SESSION['xoops_version'] ?? 0) >= 20511 ? '3.2.0-Stable' : '3.2.0';
 
 $modversion['author'] = _MI_ESTUDENTS_AUTHOR;			//模組作者
 $modversion['description'] = _MI_ESTUDENTS_DESC;		//模組說明
@@ -20,14 +20,14 @@ $modversion['dirname'] = basename(dirname(__FILE__));		//模組目錄名稱
 
 //---模組狀態資訊---//
 //$modversion['status_version'] = '0.8';
-$modversion['release_date'] = '2026-09-03';
+$modversion['release_date'] = '2026-12-17';
 $modversion['module_website_url'] = 'https://github.com/prolin99/e_stud_import';
 $modversion['module_website_name'] = 'prolin';
 $modversion['module_status'] = 'release';
 $modversion['author_website_url'] = 'https://github.com/prolin99';
 $modversion['author_website_name'] = 'prolin';
-$modversion['min_php']= 5.2;
-$modversion['min_xoops']='2.5';
+$modversion['min_php']= 8.3;
+$modversion['min_xoops']='2.5.11';
 
 
 //---啟動後台管理界面選單---//

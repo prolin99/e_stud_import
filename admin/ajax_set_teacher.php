@@ -1,64 +1,100 @@
 <?php
 //  ------------------------------------------------------------------------ //
 // 本模組由 prolin 製作
-//指定級任1
+// 指定級任
 // 製作日期：2014-03-01
 // $Id:$
 // ------------------------------------------------------------------------- //
+use Xmf\Request;
 
 /*-----------引入檔案區--------------*/
-include_once "header.php";
-include_once "../function.php";
+require_once dirname(dirname(dirname(__DIR__))) . '/include/cp_header.php';
+require_once dirname(__DIR__) . '/function.php';
 
-$_GET['id'] ;
-{
-	$id_array = preg_split('/[_:]/',$_GET['id'] ) ;
-       	$uid = $id_array[1] ;
-       	$class_id=$id_array[3] ;
-       	//echo $uid  .'--'. 	$class_id  ;
+$xoopsLogger->activated = false;
+header('Content-Type: application/json; charset=UTF-8');
 
-	if ( ( $uid >0 ) and $class_id ) {
-		//有指定才做
-		$staff =addSlashes($_GET['job']) ;
-
-
-		//清除目前班級的級任設定
-		$sql = " update   "  . $xoopsDB->prefix("e_classteacher") .  " set staff =''  ,  class_id =''  where (staff =  '$staff' )  and (class_id =  '$class_id'  ) " ;
-   		$result = $xoopsDB->queryF($sql) or die($sql."<br>". $xoopsDB->error());
-
-   		$sql = " update   "  . $xoopsDB->prefix("e_classteacher") .  " set class_id=''  where class_id =  '$class_id'  " ;
-   		$result = $xoopsDB->queryF($sql) or die($sql."<br>". $xoopsDB->error());
-
-
-		//檢查教師是否是否已在表中
-		$sql = " select uid , staff   from    "  . $xoopsDB->prefix("e_classteacher") .  " where uid='$uid'  " ;
-
-		$result = $xoopsDB->queryF($sql) ;
-		$row=$xoopsDB->fetchArray($result) ;
-		$guid = $row['uid'] ;
-		$gstaff = $row['staff'] ;
-
-		if  ( $guid ) {
-			//更新
-			if ( !$gstaff )
-				$set_staff = "  , staff='$staff ' " ;
-			$sql = " update  "  . $xoopsDB->prefix("e_classteacher") ." set class_id='$class_id'  $set_staff  where uid='$uid'   "  ;
-			$result = $xoopsDB->queryF($sql) or die($sql."<br>". $xoopsDB->error());
-		}else {
-
-			//加入班級
-			$sql = " INSERT INTO   "  . $xoopsDB->prefix("e_classteacher") .
-	     	   			" (`uid`, `class_id` ,staff )  " .
-	     	   			"  VALUES  ( '$uid' , '$class_id' , '$staff'  )   " ;
-   			$result = $xoopsDB->queryF($sql) or die($sql."<br>". $xoopsDB->error());
-		}
-
-
-        //指定為校內人員
-        $gid=$xoopsModuleConfig['es_studs_teacher_group']  ; //校內人員
-        user_in_group($uid, $gid  ) ;
-
-     }else {
-     	echo "insert error  " .   $_GET['id']  . $sql  ;
-     }
+if ('POST' !== Request::getMethod()) {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+    exit;
 }
+
+if (!$GLOBALS['xoopsSecurity']->check(false)) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Token 驗證失敗，請重新整理頁面後再試。'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$uid      = Request::getInt('uid', 0, 'POST');
+$class_id = trim(Request::getString('class_id', '', 'POST'));
+$raw_id   = Request::getString('id', '', 'POST');
+$job      = trim(Request::getString('job', '', 'POST'));
+
+// 向下相容舊格式 tea_<uid>:class_<class_id> 或 box_<uid>:class_<class_id>
+if (($uid <= 0 || '' === $class_id) && '' !== $raw_id) {
+    $id_array = preg_split('/[_:]/', $raw_id);
+    if (count($id_array) >= 4) {
+        $uid      = (int) $id_array[1];
+        $class_id = trim((string) $id_array[3]);
+    }
+}
+
+if ($uid <= 0 || '' === $class_id || !preg_match('/^[A-Za-z0-9]+$/', $class_id)) {
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'message' => '參數格式錯誤'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$class_id_sql = $xoopsDB->escape($class_id);
+$staff_sql    = $xoopsDB->escape($job);
+
+// 清除目前班級原級任設定
+if ('' !== $job) {
+    $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '', class_id = '' WHERE TRIM(staff) = '{$staff_sql}' AND class_id = '{$class_id_sql}'";
+    if (!$xoopsDB->queryF($sql)) {
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => '更新原級任資料失敗'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
+$sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET class_id = '' WHERE class_id = '{$class_id_sql}'";
+if (!$xoopsDB->queryF($sql)) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => '清除原班級設定失敗'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// 檢查教師是否已在表中
+$sql    = 'SELECT uid, staff FROM ' . $xoopsDB->prefix('e_classteacher') . " WHERE uid = {$uid}";
+$result = $xoopsDB->queryF($sql);
+$row    = $result ? $xoopsDB->fetchArray($result) : false;
+$guid   = $row ? (int) $row['uid'] : 0;
+$gstaff = $row ? trim((string) $row['staff']) : '';
+
+if ($guid > 0) {
+    $set_staff = ('' === $gstaff && '' !== $job) ? ", staff = '{$staff_sql}'" : '';
+    $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET class_id = '{$class_id_sql}'{$set_staff} WHERE uid = {$uid}";
+} else {
+    $sql = 'INSERT INTO ' . $xoopsDB->prefix('e_classteacher') . " (`uid`, `class_id`, `staff`) VALUES ({$uid}, '{$class_id_sql}', '{$staff_sql}')";
+}
+
+if (!$xoopsDB->queryF($sql)) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => '寫入級任設定失敗'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// 指定為校內人員
+$gid = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
+if ($gid > XOOPS_GROUP_ANONYMOUS) {
+    user_in_group($uid, $gid, 'add');
+}
+
+echo json_encode([
+    'status'   => 'ok',
+    'uid'      => $uid,
+    'class_id' => $class_id,
+    'message'  => '已更新級任設定',
+], JSON_UNESCAPED_UNICODE);
