@@ -7,8 +7,22 @@ require_once dirname(__DIR__) . '/function.php';
 
 $xoopsLogger->activated = false;
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, no-cache, must-revalidate');
 
-$current_mode = Request::getInt('mode', 0);
+if ('POST' !== Request::getMethod()) {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (!$GLOBALS['xoopsSecurity']->check(false)) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Token 驗證失敗，請重新整理頁面後再試。'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$current_mode = Request::getInt('mode', 0, 'POST');
 $next_mode    = $current_mode ? 0 : 1;
 
 if ($next_mode === 1) {
@@ -38,12 +52,12 @@ foreach ($teacher_list as $uid => $teacher) {
         $sid_esc = htmlspecialchars(trim((string) ($parts[0] ?? '')), ENT_QUOTES, 'UTF-8');
         $job_esc = htmlspecialchars(trim((string) ($parts[1] ?? '')), ENT_QUOTES, 'UTF-8');
         $items_html .= "<div class=\"mod-chip-item\">"
-            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-assigned\" title=\"{$title_esc}\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" aria-pressed=\"false\" disabled>{$name_esc}_{$job_esc}</button>"
+            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-assigned\" title=\"{$title_esc} — 點擊可變更職稱\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" data-staff-id=\"{$sid_esc}\" aria-pressed=\"false\">{$name_esc}_{$job_esc}</button>"
             . "<button type=\"button\" id=\"i_{$uid_int}\" class=\"btn btn-sm btn-danger mod-chip-del del\" data-ref=\"sta_{$sid_esc}:tea_{$uid_int}\" aria-label=\"移除 {$name_esc} 的職稱 {$job_esc}\" title=\"移除職稱\"><i class=\"fa fa-trash\" aria-hidden=\"true\"></i></button>"
             . "</div>\n";
     } else {
         $items_html .= "<div class=\"mod-chip-item\">"
-            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-available\" title=\"{$title_esc}\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" aria-pressed=\"false\">{$name_esc}</button>"
+            . "<button type=\"button\" id=\"tea_{$uid_int}\" class=\"mod-chip mod-chip-available\" title=\"{$title_esc}\" data-name=\"{$name_esc}\" data-uid=\"{$uid_int}\" data-staff-id=\"\" aria-pressed=\"false\">{$name_esc}</button>"
             . "<button type=\"button\" id=\"i_{$uid_int}\" class=\"btn btn-sm btn-danger mod-chip-del del d-none\" data-ref=\"\" aria-label=\"移除 {$name_esc} 的職稱\" title=\"移除職稱\"><i class=\"fa fa-trash\" aria-hidden=\"true\"></i></button>"
             . "</div>\n";
     }

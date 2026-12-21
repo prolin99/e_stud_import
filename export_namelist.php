@@ -4,140 +4,116 @@
 // 製作日期：2014-07-20
 // $Id:$
 // ------------------------------------------------------------------------- //
+use Xmf\Request;
+
 /*-----------引入檔案區--------------*/
+include_once __DIR__ . '/header.php';
 
-include_once 'header.php';
+$xoopsLogger->activated = false;
 
-require_once XOOPS_ROOT_PATH . '/modules/tadtools/vendor/phpoffice/phpexcel/Classes/PHPExcel.php'; //引入 PHPExcel 物件庫
-require_once XOOPS_ROOT_PATH . '/modules/tadtools/vendor/phpoffice/phpexcel/Classes/PHPExcel/IOFactory.php'; //引入PHPExcel_IOFactory 物件庫
+require_once XOOPS_ROOT_PATH . '/modules/tadtools/vendor/phpoffice/phpexcel/Classes/PHPExcel.php';
+require_once XOOPS_ROOT_PATH . '/modules/tadtools/vendor/phpoffice/phpexcel/Classes/PHPExcel/IOFactory.php';
 
-/*-----------function區--------------*/
- if (!$xoopsUser) {
-     redirect_header(XOOPS_URL, 3, '需要登入，才能使用！');
- }
+/*-----------權限檢查--------------*/
+if (!$xoopsUser) {
+    redirect_header(XOOPS_URL, 3, '需要登入，才能使用！');
+}
 
-  //校內教師群組代號
-  $teach_group_id = $xoopsModuleConfig['es_studs_teacher_group'];
-
-if (!in_array($teach_group_id, $xoopsUser->groups())) {
+$teach_group_id = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
+$user_groups    = array_map('intval', (array) $xoopsUser->groups());
+if ($teach_group_id <= 0 || !in_array($teach_group_id, $user_groups, true)) {
     redirect_header(XOOPS_URL, 3, '教職員，才能使用！');
 }
 
 /*-----------執行動作判斷區----------*/
-//班級名稱
 $class_name_list_c = es_class_name_list_c('long');
 
-$grade = intval($_GET['grade']);
-$class_id = intval($_GET['class_id']);
-if ($grade == 1) {
-    $g = substr($class_id, 0, 1);
-    $sql = '  SELECT class_id , class_sit_num ,name  FROM '.$xoopsDB->prefix('e_student')."   where class_id  like '$g%'  ORDER BY  class_id , class_sit_num  ";
-} else {
-    if ($class_id > 0) {
-        $sql = '  SELECT class_id , class_sit_num ,name  FROM '.$xoopsDB->prefix('e_student')."   where class_id  = '$class_id'  ORDER BY  class_id , class_sit_num  ";
-    } else {
-        exit;
-    }
+$grade    = Request::getInt('grade', 0, 'GET');
+$class_id = trim(Request::getString('class_id', '', 'GET'));
+
+if ('' === $class_id || !preg_match('/^[A-Za-z0-9]+$/', $class_id)) {
+    redirect_header('students.php', 3, '無效的班級代號！');
 }
 
-//echo $sql ;
-    $result = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-        while ($stud = $xoopsDB->fetchArray($result)) {
-            $data[] = $stud;
+if (1 === $grade) {
+    $g     = substr($class_id, 0, 1);
+    $g_sql = $xoopsDB->escape($g);
+    $sql   = 'SELECT class_id, class_sit_num, name FROM ' . $xoopsDB->prefix('e_student')
+        . " WHERE class_id LIKE '{$g_sql}%' ORDER BY class_id, class_sit_num";
+} else {
+    $cid_sql = $xoopsDB->escape($class_id);
+    $sql     = 'SELECT class_id, class_sit_num, name FROM ' . $xoopsDB->prefix('e_student')
+        . " WHERE class_id = '{$cid_sql}' ORDER BY class_id, class_sit_num";
+}
+
+$data   = [];
+$result = $xoopsDB->query($sql);
+if (!$result) {
+    redirect_header('students.php', 3, '資料查詢失敗，請稍後再試。');
+}
+while ($stud = $xoopsDB->fetchArray($result)) {
+    $data[] = $stud;
+}
+
+if (empty($data)) {
+    redirect_header('students.php', 3, '查無可匯出的學生資料。');
+}
+
+$objPHPExcel = new PHPExcel();
+$objPHPExcel->setActiveSheetIndex(0);
+$objActSheet = $objPHPExcel->getActiveSheet();
+$objActSheet->setTitle('班級名冊');
+
+$objBorder = $objActSheet->getDefaultStyle()->getBorders();
+$objBorder->getBottom()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
+$objBorder->getLeft()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
+$objBorder->getRight()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
+$objBorder->getTop()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
+$objActSheet->getDefaultRowDimension()->setRowHeight(15);
+
+$row       = 0;
+$now_class = '';
+
+foreach ($data as $stud) {
+    $cid = (string) ($stud['class_id'] ?? '');
+    if ($now_class !== $cid) {
+        if ($row > 1) {
+            $objActSheet->setBreak('A' . $row, PHPExcel_Worksheet::BREAK_ROW);
+        }
+        ++$row;
+        $objActSheet->setCellValue('A' . $row, '班級');
+        $objActSheet->setCellValue('B' . $row, '座號');
+        $objActSheet->setCellValue('C' . $row, '姓名');
+
+        $col = 'C';
+        for ($i = 1; $i <= 6; ++$i) {
+            ++$col;
+            $objActSheet->setCellValue($col . $row, $i);
+        }
+        $now_class = $cid;
     }
 
-    //----------------------------------------------------------------------------------
-    $objPHPExcel = new PHPExcel();
-    $objPHPExcel->setActiveSheetIndex(0);  //設定預設顯示的工作表
-    $objActSheet = $objPHPExcel->getActiveSheet(); //指定預設工作表為 $objActSheet
-    $objActSheet->setTitle('班級名冊');  //設定標題
-    //設定框線
+    ++$row;
+    $class_label = es_safe_excel_cell($class_name_list_c[$cid] ?? $cid);
+    $sit_num     = (string) ($stud['class_sit_num'] ?? '');
+    $stud_name   = es_safe_excel_cell($stud['name'] ?? '');
 
-    $objBorder = $objActSheet->getDefaultStyle()->getBorders();
-    //$objBorder->getBottom()
-    $objBorder->getBottom()
-              ->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)
-              ->getColor()->setRGB('000000');
-    $objBorder->getLeft()
-              ->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)
-              ->getColor()->setRGB('000000');
-    $objBorder->getRight()
-              ->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)
-              ->getColor()->setRGB('000000');
-    $objBorder->getTop()
-              ->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)
-              ->getColor()->setRGB('000000');
-    $objActSheet->getDefaultRowDimension()->setRowHeight(15);
+    $objActSheet->setCellValueExplicit('A' . $row, $class_label, PHPExcel_Cell_DataType::TYPE_STRING);
+    $objActSheet->setCellValueExplicit('B' . $row, $sit_num, PHPExcel_Cell_DataType::TYPE_STRING);
+    $objActSheet->setCellValueExplicit('C' . $row, $stud_name, PHPExcel_Cell_DataType::TYPE_STRING);
+}
 
-    $row = 0;
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 
-       $col = 'A';
-        //行高
-        //	$objPHPExcel->getActiveSheet()->getRowDimension($row)->setRowHeight(34);
-       //列寬
-       // $objPHPExcel->getActiveSheet()->getColumnDimension('A')->setWidth('10');
+$filename = 'class_' . date('mdHi') . '.xlsx';
+header('X-Content-Type-Options: nosniff');
+header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+header('Content-Disposition: attachment; filename="' . $filename . '"');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
-     //資料區
-     foreach ($data  as $id => $stud) {
-         if ($now_class != $stud['class_id']) {
-             if ($row > 1) {
-                 $objPHPExcel->getActiveSheet()->setBreak('A'.$row, PHPExcel_Worksheet::BREAK_ROW);
-             }            //分頁
-            ++$row;
-            //標題行
-            $objPHPExcel->setActiveSheetIndex(0)
-                ->setCellValue('A'.$row, '班級');
-             $objPHPExcel->setActiveSheetIndex(0)
-                ->setCellValue('B'.$row, '座號');
-             $objPHPExcel->setActiveSheetIndex(0)
-                ->setCellValue('C'.$row, '姓名');
-
-             $col = 'C';
-             for ($i = 1; $i <= 6; ++$i) {
-                 ++$col;
-                 $col_str = $col.$row;
-                 $objPHPExcel->setActiveSheetIndex(0)
-                    ->setCellValue($col_str, $i);
-             }
-
-                //$row++ ;
-                $now_class = $stud['class_id'];
-         }
-         ++$row;
-         //行高
-         //$objPHPExcel->getActiveSheet()->getRowDimension($row)->setRowHeight(34);
-         $col = 'A';
-         $col_str = $col.$row;
-         $objPHPExcel->setActiveSheetIndex(0)->setCellValue($col_str, $class_name_list_c[$stud['class_id']]);
-         ++$col;
-         $col_str = $col.$row;
-         $objPHPExcel->setActiveSheetIndex(0)->setCellValue($col_str, $stud['class_sit_num']);
-         ++$col;
-         $col_str = $col.$row;
-         $objPHPExcel->setActiveSheetIndex(0)->setCellValue($col_str, $stud['name']);
-     }
-/*
-$styleThinBlackBorderOutline = array(
-       'borders' => array (
-             'outline' => array (
-                   'style' => PHPExcel_Style_Border::BORDER_THIN,   //設置border样式
-                   //'style' => PHPExcel_Style_Border::BORDER_THICK,  另一種样式
-                   'color' => array ('argb' => 'FF000000'),          //設置border顏色
-            ),
-      ),
-);
-$objPHPExcel->getActiveSheet()->getStyle( 'A1:M'.$row)->applyFromArray($styleThinBlackBorderOutline);
-*/
-    while (ob_get_level() > 0) {
-        ob_end_clean();
-    }
-  //header('Content-Type: application/vnd.ms-excel');
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment;filename=class_'.date('mdHi').'.xlsx');
-    header('Cache-Control: max-age=0');
-
-    //$objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-    $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-
-    $objWriter->save('php://output');
-    exit();
+$objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+$objWriter->save('php://output');
+exit;

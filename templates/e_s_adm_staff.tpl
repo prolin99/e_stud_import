@@ -21,11 +21,11 @@
                                 <button type="button"
                                         id="tea_<{$c_key}>"
                                         class="mod-chip mod-chip-assigned"
-                                        title="<{$teacher.name|escape:'html'}> (<{$teacher.uname|escape:'html'}>)"
+                                        title="<{$teacher.name|escape:'html'}> (<{$teacher.uname|escape:'html'}>) — 點擊可變更職稱"
                                         data-name="<{$teacher.name|escape:'html'}>"
                                         data-uid="<{$c_key}>"
-                                        aria-pressed="false"
-                                        disabled><{$teacher.name|escape:'html'}>_<{$data.user_staff_job[$c_key]|escape:'html'}></button>
+                                        data-staff-id="<{$data.user_staff_id[$c_key]|escape:'html'}>"
+                                        aria-pressed="false"><{$teacher.name|escape:'html'}>_<{$data.user_staff_job[$c_key]|escape:'html'}></button>
                                 <button type="button"
                                         id="i_<{$c_key}>"
                                         class="btn btn-sm btn-danger mod-chip-del del"
@@ -43,6 +43,7 @@
                                         title="<{$teacher.name|escape:'html'}> (<{$teacher.uname|escape:'html'}>)"
                                         data-name="<{$teacher.name|escape:'html'}>"
                                         data-uid="<{$c_key}>"
+                                        data-staff-id=""
                                         aria-pressed="false"><{$teacher.name|escape:'html'}></button>
                                 <button type="button"
                                         id="i_<{$c_key}>"
@@ -80,7 +81,7 @@
     <div class="mod-hint mt-2">
         <strong>說明：</strong>
         <ul class="mb-0 mt-1">
-            <li>點選雙邊項目進行配對（選取中為黃色、設定完成為深灰色）；唯一職位設定後會自動隱藏，點擊垃圾桶按鈕即可還原重新設定。</li>
+            <li>點選雙邊項目進行配對（選取中為黃色、設定完成為深灰色）；已設定職稱的人員仍可直接點選並重新指定新職稱，唯一職位更換或移除後會自動恢復顯示。</li>
             <li>職稱會配合群組的指定，詳情請見模組偏好設定中的「職稱設定說明」。</li>
             <li>找不到教師名稱時，可點擊上方切換按鈕查看全部註冊人員，再設定職稱。</li>
             <li>指定為「離職人員」會移除校內教師群組及相關群組權限，其餘權限請於群組設定確認。</li>
@@ -99,9 +100,16 @@
         $bar.removeClass('is-ok is-error').addClass('is-visible ' + (isError ? 'is-error' : 'is-ok')).text(msg);
     }
 
+    function restoreTeacherChip($el) {
+        var hasStaff = ($el.attr('data-staff-id') || '') !== '';
+        $el.removeClass('mod-chip-selected mod-chip-available mod-chip-assigned')
+            .addClass(hasStaff ? 'mod-chip-assigned' : 'mod-chip-available')
+            .attr('aria-pressed', 'false');
+    }
+
     function clearSelection() {
         if (selectedTeacherId) {
-            $('#' + selectedTeacherId).removeClass('mod-chip-selected').addClass('mod-chip-available').attr('aria-pressed', 'false');
+            restoreTeacherChip($('#' + selectedTeacherId));
             selectedTeacherId = '';
         }
         if (selectedStaffId) {
@@ -119,6 +127,7 @@
         var $sta = $('#' + selectedStaffId);
         var uid = parseInt($tea.attr('data-uid'), 10);
         var teacherName = $tea.attr('data-name') || '';
+        var oldStaffCode = $tea.attr('data-staff-id') || '';
         var staffCode = $sta.attr('data-staff-id') || '';
         var jobName = $sta.attr('data-name') || '';
         var markId = selectedStaffId + ':' + selectedTeacherId;
@@ -144,10 +153,18 @@
             }
         }).done(function (res) {
             if (res && res.status === 'ok') {
+                // 若原本持有唯一職稱，更換後自動將舊職稱還原顯示於右側
+                if (oldStaffCode && oldStaffCode !== staffCode) {
+                    $('#sta_' + oldStaffCode)
+                        .removeClass('d-none mod-chip-selected')
+                        .addClass('mod-chip-available')
+                        .attr('aria-pressed', 'false');
+                }
+
                 $tea.removeClass('mod-chip-available mod-chip-selected')
                     .addClass('mod-chip-assigned')
+                    .attr('data-staff-id', staffCode)
                     .attr('aria-pressed', 'false')
-                    .prop('disabled', true)
                     .text(teacherName + '_' + jobName);
 
                 var $delBtn = $('#i_' + uid);
@@ -177,23 +194,20 @@
         });
     }
 
-    // 點選左側教師
+    // 點選左側教師（未設定或已設定職稱皆可選取／重新指定）
     $(document).on('click', '#tea_div .mod-chip', function () {
         var $this = $(this);
-        if ($this.prop('disabled') || $this.hasClass('mod-chip-assigned')) {
-            return;
-        }
         var id = $this.attr('id');
         if (selectedTeacherId === id) {
-            $this.removeClass('mod-chip-selected').addClass('mod-chip-available').attr('aria-pressed', 'false');
+            restoreTeacherChip($this);
             selectedTeacherId = '';
             return;
         }
         if (selectedTeacherId) {
-            $('#' + selectedTeacherId).removeClass('mod-chip-selected').addClass('mod-chip-available').attr('aria-pressed', 'false');
+            restoreTeacherChip($('#' + selectedTeacherId));
         }
         selectedTeacherId = id;
-        $this.removeClass('mod-chip-available').addClass('mod-chip-selected').attr('aria-pressed', 'true');
+        $this.removeClass('mod-chip-available mod-chip-assigned').addClass('mod-chip-selected').attr('aria-pressed', 'true');
         pairStaff();
     });
 
@@ -248,7 +262,7 @@
                 $('#' + staDomId).removeClass('d-none mod-chip-selected').addClass('mod-chip-available').attr('aria-pressed', 'false');
                 $tea.removeClass('mod-chip-assigned mod-chip-selected')
                     .addClass('mod-chip-available')
-                    .prop('disabled', false)
+                    .attr('data-staff-id', '')
                     .attr('aria-pressed', 'false')
                     .text(teacherName);
                 $btn.addClass('d-none').attr('data-ref', '').prop('disabled', false);
@@ -275,7 +289,10 @@
             url: 'ajax_redisp_staff.php',
             type: 'POST',
             dataType: 'json',
-            data: { mode: smode }
+            data: {
+                mode: smode,
+                XOOPS_TOKEN_REQUEST: estuToken
+            }
         }).done(function (res) {
             if (res && res.status === 'ok' && typeof res.html === 'string') {
                 $('#tea_div').html(res.html);

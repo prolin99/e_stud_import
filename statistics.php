@@ -21,14 +21,14 @@ if (!$xoopsUser) {
 }
 
 $teach_group_id = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
-if (!in_array($teach_group_id, $xoopsUser->groups())) {
+if ($teach_group_id <= 0 || !in_array($teach_group_id, array_map('intval', (array) $xoopsUser->groups()), true)) {
     redirect_header(XOOPS_URL, 3, '教職員，才能使用！');
 }
 
 // 取得最新統計記錄檔
 $sql    = 'SELECT message FROM ' . $xoopsDB->prefix('es_log') . " WHERE module = 'e_stud_import' ORDER BY id DESC LIMIT 0, 1";
-$result = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-$row    = $xoopsDB->fetchArray($result);
+$result = $xoopsDB->query($sql);
+$row    = $result ? $xoopsDB->fetchArray($result) : false;
 $data   = $row ? (string) ($row['message'] ?? '') : '';
 
 /*-----------秀出結果區--------------*/

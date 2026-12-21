@@ -12,6 +12,8 @@ require_once dirname(__DIR__) . '/function.php';
 
 $xoopsLogger->activated = false;
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, no-cache, must-revalidate');
 
 if ('POST' !== Request::getMethod()) {
     http_response_code(405);
@@ -28,7 +30,8 @@ if (!$GLOBALS['xoopsSecurity']->check(false)) {
 $uid      = Request::getInt('uid', 0, 'POST');
 $class_id = trim(Request::getString('class_id', '', 'POST'));
 $raw_id   = Request::getString('id', '', 'POST');
-$job      = trim(Request::getString('job', '', 'POST'));
+$staff_cfg = get_staff_list();
+$job       = trim((string) ($staff_cfg['class_tid'] ?? ''));
 
 // 向下相容舊格式 teacher_<uid>:class_<class_id>
 if (($uid <= 0 || '' === $class_id) && '' !== $raw_id) {

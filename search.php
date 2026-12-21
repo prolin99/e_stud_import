@@ -22,7 +22,7 @@ if (!$xoopsUser) {
 }
 
 $teach_group_id = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
-if (!in_array($teach_group_id, $xoopsUser->groups())) {
+if ($teach_group_id <= 0 || !in_array($teach_group_id, array_map('intval', (array) $xoopsUser->groups()), true)) {
     redirect_header(XOOPS_URL, 3, '教職員，才能使用！');
 }
 
@@ -40,16 +40,18 @@ $stud_name  = trim(Request::getString('stud_name', '', 'POST'));
 if ('search' === $act_search && '' !== $stud_name) {
     $data['searched'] = true;
     $data['query']    = $stud_name;
-    $stud_list        = preg_split('/[,\r\n\s]+/', $stud_name);
+    $stud_list        = array_slice(preg_split('/[,\r\n\s]+/', $stud_name), 0, 50);
     foreach ($stud_list as $stud_name2) {
         $stud_name2 = trim($stud_name2);
         if ('' !== $stud_name2) {
-            $stud_name2_sql = $xoopsDB->escape($stud_name2);
+            $stud_name2_sql = $xoopsDB->escape(addcslashes($stud_name2, '%_\\'));
             $sql            = 'SELECT class_id, class_sit_num, name FROM ' . $xoopsDB->prefix('e_student')
                 . " WHERE name LIKE '%{$stud_name2_sql}%' ORDER BY class_id, class_sit_num";
-            $result = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-            while ($stud = $xoopsDB->fetchArray($result)) {
-                $data['student'][] = $stud;
+            $result = $xoopsDB->query($sql);
+            if ($result) {
+                while ($stud = $xoopsDB->fetchArray($result)) {
+                    $data['student'][] = $stud;
+                }
             }
         }
     }

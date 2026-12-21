@@ -49,7 +49,7 @@ class Update
    	`rec_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
    	PRIMARY KEY (`id`)
  	) ENGINE=MyISAM ;  " ;
-   $xoopsDB->queryF($sql) or redirect_header(XOOPS_URL,3,  $xoopsDB->error());
+   $xoopsDB->queryF($sql) or redirect_header(XOOPS_URL, 3, '建立資料表失敗，請稍後再試。');
  }
 
  //----------------------------------------------------------------------------------------

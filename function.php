@@ -9,6 +9,29 @@ include_once __DIR__ . '/es_comm_function.php';
 
 /********************* 自訂函數 *********************/
 
+// 驗證外部網址僅允許 http / https，防止 javascript: / data: XSS
+function es_safe_url($url)
+{
+    $url = trim((string) $url);
+    if ('' === $url) {
+        return '';
+    }
+    if (!preg_match('#^https?://#i', $url)) {
+        return '';
+    }
+    return filter_var($url, FILTER_VALIDATE_URL) ? $url : '';
+}
+
+// 防止 Excel / CSV 公式注入 (Formula Injection)
+function es_safe_excel_cell($value)
+{
+    $str = (string) $value;
+    if ('' !== $str && preg_match('/^[=+\-@\t\r]/', $str)) {
+        return "'" . $str;
+    }
+    return $str;
+}
+
 // 檢查群組權限是否訪客可以查看 (true 代表權限設定是 ok，否則提醒)
 function is_safe_chk()
 {
@@ -20,7 +43,10 @@ function is_safe_chk()
     $sql = 'SELECT count(*) as cc FROM ' . $xoopsDB->prefix('group_permission')
         . " WHERE gperm_itemid = {$mod_id} AND (gperm_groupid = " . XOOPS_GROUP_ANONYMOUS . ' OR gperm_groupid = ' . XOOPS_GROUP_USERS . ')';
 
-    $result = $xoopsDB->query($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $result = $xoopsDB->query($sql);
+    if (!$result) {
+        return false;
+    }
     while ($date_list = $xoopsDB->fetchArray($result)) {
         $cc = (int) $date_list['cc'];
     }
@@ -89,7 +115,10 @@ function get_teacher_list($teach_group_id, $show = 0, $email_show = 0, $in_schoo
         $sql .= 'ORDER BY u.uid DESC';
     }
 
-    $result = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
+    $result = $xoopsDB->query($sql);
+    if (!$result) {
+        return $teacher;
+    }
     while ($row = $xoopsDB->fetchArray($result)) {
         if (empty($row['uid'])) {
             continue;
@@ -98,6 +127,7 @@ function get_teacher_list($teach_group_id, $show = 0, $email_show = 0, $in_schoo
         $row['email_account'] = '';
         $row['staff']         = (string) ($row['staff'] ?? '');
         $row['class_id']      = (string) ($row['class_id'] ?? '');
+        $row['url']           = es_safe_url($row['url'] ?? '');
 
         if ($show) {
             if ($email_show || $in_school) {
@@ -156,23 +186,23 @@ function user_in_group($uid, $gid, $mode = 'add')
             return;
         }
         $sql    = 'SELECT uid FROM ' . $xoopsDB->prefix('groups_users_link') . " WHERE groupid = {$gid} AND uid = {$uid}";
-        $result = $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
-        $row    = $xoopsDB->fetchArray($result);
+        $result = $xoopsDB->queryF($sql);
+        $row    = $result ? $xoopsDB->fetchArray($result) : false;
 
         if (!$row || empty($row['uid'])) {
             $sql = 'INSERT INTO ' . $xoopsDB->prefix('groups_users_link') . " (`uid`, `groupid`) VALUES ({$uid}, {$gid})";
-            $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+            $xoopsDB->queryF($sql);
         }
     } elseif ('delall' === $mode) {
         // 刪除全部群組，只留註冊者 (groupid = 2)
         $sql = 'DELETE FROM ' . $xoopsDB->prefix('groups_users_link') . " WHERE groupid <> 2 AND uid = {$uid}";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        $xoopsDB->queryF($sql);
     } else {
         if ($gid <= 0) {
             return;
         }
         $sql = 'DELETE FROM ' . $xoopsDB->prefix('groups_users_link') . " WHERE groupid = {$gid} AND uid = {$uid}";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        $xoopsDB->queryF($sql);
     }
 }
 
@@ -190,7 +220,10 @@ function do_statistics()
 
     // 年級人數統計
     $sql    = 'SELECT SUBSTR(class_id,1,1) as grade, sex, count(*) cc FROM ' . $xoopsDB->prefix('e_student') . ' GROUP BY SUBSTR(class_id,1,1), sex';
-    $result = $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $result = $xoopsDB->queryF($sql);
+    if (!$result) {
+        return;
+    }
     while ($row = $xoopsDB->fetchArray($result)) {
         $grade                       = $row['grade'];
         $sex                         = (int) $row['sex'];
@@ -217,13 +250,16 @@ function do_statistics()
     // 單月只保留一份
     $thisMonth = date('Y-m') . '-01';
     $sql       = 'DELETE FROM ' . $xoopsDB->prefix('es_log') . " WHERE rec_time >= '{$thisMonth}' AND module = 'e_stud_import'";
-    $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $xoopsDB->queryF($sql);
 
     $class_array = [];
     $class_sum   = [];
 
     $sql    = 'SELECT class_id, sex, count(*) cc FROM ' . $xoopsDB->prefix('e_student') . ' GROUP BY class_id, sex ORDER BY class_id, sex';
-    $result = $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $result = $xoopsDB->queryF($sql);
+    if (!$result) {
+        return;
+    }
     while ($row = $xoopsDB->fetchArray($result)) {
         $cid                      = $row['class_id'];
         $sex                      = (int) $row['sex'];
@@ -253,7 +289,7 @@ function do_statistics()
     $main_sql = $xoopsDB->escape($main);
 
     $sql = 'INSERT INTO ' . $xoopsDB->prefix('es_log') . " (`module`, `message`) VALUES ('e_stud_import', '{$main_sql}')";
-    $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $xoopsDB->queryF($sql);
 }
 
 // 取得群組的名稱
@@ -270,7 +306,10 @@ function get_group_list($teach_group_id_list = [4, 5, 6, 7, 8, 9])
 
     $glist  = implode(',', $ids);
     $sql    = 'SELECT * FROM ' . $xoopsDB->prefix('groups') . " WHERE groupid IN ({$glist}) ORDER BY groupid";
-    $result = $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $result = $xoopsDB->queryF($sql);
+    if (!$result) {
+        return $data;
+    }
     while ($row = $xoopsDB->fetchArray($result)) {
         $data[(int) $row['groupid']] = $row['name'];
     }
@@ -293,7 +332,10 @@ function get_group_users_list($teach_group_id_list = [4, 5, 6, 7, 8, 9])
     $glist  = implode(',', $ids);
     $sql    = 'SELECT u.uid, u.name, u.uname, g.groupid FROM ' . $xoopsDB->prefix('groups_users_link')
         . ' AS g LEFT JOIN ' . $xoopsDB->prefix('users') . " AS u ON u.uid = g.uid WHERE g.groupid IN ({$glist}) ORDER BY g.groupid, u.name";
-    $result = $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+    $result = $xoopsDB->queryF($sql);
+    if (!$result) {
+        return $data;
+    }
     while ($row = $xoopsDB->fetchArray($result)) {
         if (empty($row['uid'])) {
             continue;

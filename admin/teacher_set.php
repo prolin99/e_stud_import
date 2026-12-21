@@ -22,11 +22,15 @@ if ('POST' === Request::getMethod()) {
         $classname_set = $myts->htmlspecialchars($xoopsDB->escape(trim(Request::getString('class_name_set', '', 'POST'))));
 
         $sql = 'DELETE FROM ' . $xoopsDB->prefix('es_log') . " WHERE module = 'es_classname'";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '更新班名設定失敗，請稍後再試。');
+        }
 
         if ('' !== $classname_set) {
             $sql = 'INSERT INTO ' . $xoopsDB->prefix('es_log') . " (id, module, message, rec_time) VALUES (0, 'es_classname', '{$classname_set}', now())";
-            $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+            if (!$xoopsDB->queryF($sql)) {
+                redirect_header($_SERVER['PHP_SELF'], 3, '寫入班名設定失敗，請稍後再試。');
+            }
             $ES_ClassName     = preg_split('/[,\s]+/', $classname_set);
             $ES_classname_set = $classname_set;
         } else {
@@ -38,24 +42,34 @@ if ('POST' === Request::getMethod()) {
     // 清除全部級任 ------------------------------------------------------------
     if ('' !== Request::getString('act_clear', '', 'POST')) {
         $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET class_id = ''";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '清除級任設定失敗，請稍後再試。');
+        }
 
         $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '' WHERE (staff LIKE '%級任%') OR (staff LIKE '%學年主任%')";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '清除級任職稱失敗，請稍後再試。');
+        }
     }
 
     // 135 級任升級 ------------------------------------------------------------
     if ('' !== Request::getString('act_up', '', 'POST')) {
         // 清除 246
         $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET staff = '' WHERE (SUBSTR(class_id, 1, 1) IN (2, 4, 6)) AND ((staff LIKE '%級任%') OR (staff LIKE '%學年主任%'))";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '級任升級作業失敗，請稍後再試。');
+        }
 
         $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . " SET `class_id` = '' WHERE SUBSTR(class_id, 1, 1) IN (2, 4, 6)";
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '級任升級作業失敗，請稍後再試。');
+        }
 
         // 升級 135
         $sql = 'UPDATE ' . $xoopsDB->prefix('e_classteacher') . ' SET `class_id` = CONCAT((SUBSTR(class_id, 1, 1) + 1), SUBSTR(class_id, 2, 2)) WHERE SUBSTR(class_id, 1, 1) IN (1, 3, 5)';
-        $xoopsDB->queryF($sql) or die($sql . '<br>' . $xoopsDB->error());
+        if (!$xoopsDB->queryF($sql)) {
+            redirect_header($_SERVER['PHP_SELF'], 3, '級任升級作業失敗，請稍後再試。');
+        }
     }
 }
 
@@ -75,12 +89,14 @@ $data['staff_teacher_id'] = $staff['class_tid'];
 $class_list   = [];
 $g_class_list = [];
 $sql          = 'SELECT class_id FROM ' . $xoopsDB->prefix('e_student') . ' GROUP BY class_id ORDER BY class_id';
-$result       = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-while ($data_row = $xoopsDB->fetchArray($result)) {
-    $cid                      = $data_row['class_id'];
-    $class_list[$cid]         = $cid;
-    $g                        = substr((string) $cid, 0, 1);
-    $g_class_list[$g][$cid]   = $cid;
+$result       = $xoopsDB->query($sql);
+if ($result) {
+    while ($data_row = $xoopsDB->fetchArray($result)) {
+        $cid                    = $data_row['class_id'];
+        $class_list[$cid]       = $cid;
+        $g                      = substr((string) $cid, 0, 1);
+        $g_class_list[$g][$cid] = $cid;
+    }
 }
 $data['class_list']   = $class_list;
 $data['g_class_list'] = $g_class_list;
@@ -91,14 +107,16 @@ $class_set     = [];
 $class_teach   = [];
 $teacher_class = [];
 $sql           = 'SELECT * FROM ' . $xoopsDB->prefix('e_classteacher') . ' ORDER BY class_id';
-$result        = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-while ($data_row = $xoopsDB->fetchArray($result)) {
-    $cid = (string) ($data_row['class_id'] ?? '');
-    $uid = (int) ($data_row['uid'] ?? 0);
-    if ('' !== $cid && $uid > 0) {
-        $class_set[$cid]     = $uid;
-        $class_teach[$cid]   = $teacher[$uid]['name'] ?? '';
-        $teacher_class[$uid] = $cid;
+$result        = $xoopsDB->query($sql);
+if ($result) {
+    while ($data_row = $xoopsDB->fetchArray($result)) {
+        $cid = (string) ($data_row['class_id'] ?? '');
+        $uid = (int) ($data_row['uid'] ?? 0);
+        if ('' !== $cid && $uid > 0) {
+            $class_set[$cid]     = $uid;
+            $class_teach[$cid]   = $teacher[$uid]['name'] ?? '';
+            $teacher_class[$uid] = $cid;
+        }
     }
 }
 $data['class_set']     = $class_set;

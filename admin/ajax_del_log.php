@@ -7,6 +7,8 @@ require_once dirname(__DIR__) . '/function.php';
 
 $xoopsLogger->activated = false;
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, no-cache, must-revalidate');
 
 if ('POST' !== Request::getMethod()) {
     http_response_code(405);

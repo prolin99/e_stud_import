@@ -25,10 +25,16 @@
 
 【更新記錄】
  =================================================
- 3.2.0
-   支援 Bootstrap 5 與無障礙 2.1（WCAG 2.1）高對比配色與鍵盤操作。
-   全面強化後台 AJAX 安全性（POST、CSRF Token 驗證、JSON 回應與輸入檢查）。
-   修正 PHP 8.3 相容性問題。
+ 3.2.0 (2026-12-21)
+   1. 介面與無障礙 2.1（WCAG 2.1）升級
+   2. AJAX 程式全面強化
+   3. 資安保護加強：
+      - XML 匯入阻擋 XXE（拒絕 DOCTYPE / ENTITY 宣告並使用 LIBXML_NONET），加強上傳檔案大小、魔術位元組與副檔名驗證。
+      - Excel / Word 匯出加入公式注入防護（Formula Injection）、安全下載標頭（X-Content-Type-Options / Cache-Control / RFC 5987 檔名編碼）。
+      - 新增外部網址 http/https 驗證（阻擋 javascript:/data: XSS）、搜尋 LIKE 萬用字元跳脫與關鍵字數量限制。
+      - 移除全模組 SQL 錯誤訊息對外輸出，補齊後台表單 CSRF 驗證與嚴格型別群組權限比對。
+   4. PHP 8.3 相容性修正：
+      - 修正多處未定義變數／陣列索引警告、admin/index.php 重複呼叫 xoops_cp_footer() 與 import_excel() 遺漏全域設定等問題。
 
  3.1
    改用 ob_end_clean，避免 匯出錯誤。修正無法搜尋多人的錯誤。

@@ -7,8 +7,22 @@ require_once dirname(__DIR__) . '/function.php';
 
 $xoopsLogger->activated = false;
 header('Content-Type: application/json; charset=UTF-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, no-cache, must-revalidate');
 
-$current_mode = Request::getInt('mode', 0);
+if ('POST' !== Request::getMethod()) {
+    http_response_code(405);
+    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if (!$GLOBALS['xoopsSecurity']->check(false)) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Token 驗證失敗，請重新整理頁面後再試。'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$current_mode = Request::getInt('mode', 0, 'POST');
 $next_mode    = $current_mode ? 0 : 1;
 
 if ($next_mode === 1) {

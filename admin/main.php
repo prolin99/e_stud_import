@@ -34,7 +34,9 @@ function udList_set()
     $list     = $myts->htmlspecialchars($xoopsDB->escape($updnlist));
 
     $sql = 'UPDATE ' . $xoopsDB->prefix('config') . " SET conf_value = '{$list}' WHERE conf_name = 'es_stud_stud_dn'";
-    $xoopsDB->queryF($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
+    if (!$xoopsDB->queryF($sql)) {
+        redirect_header($_SERVER['PHP_SELF'], 3, '更新設定失敗，請稍後再試。');
+    }
     redirect_header($_SERVER['PHP_SELF'], 2, '已更新特定班學生名單設定');
 }
 
@@ -42,40 +44,79 @@ function udList_set()
 function import_stud()
 {
     global $message;
-    if (!$GLOBALS['xoopsSecurity']->check()) {
+    if ('POST' !== Request::getMethod() || !$GLOBALS['xoopsSecurity']->check()) {
         redirect_header($_SERVER['PHP_SELF'], 3, 'Token 驗證失敗，請重新操作！');
     }
 
     $main = '';
-    if (!empty($_FILES['userdata']['name']) && !empty($_FILES['userdata']['tmp_name'])) {
-        $orig_name = basename((string) $_FILES['userdata']['name']);
-        $ext       = strtoupper(pathinfo($orig_name, PATHINFO_EXTENSION));
-        if (!in_array($ext, ['XML', 'XLSX'], true)) {
-            $message .= '不支援的檔案格式，僅支援 XML 或 XLSX 檔案。<br />';
-            return $main;
-        }
+    if (empty($_FILES['userdata']['name'])) {
+        $message .= '請選擇要上傳的檔案。<br />';
+        return $main;
+    }
 
-        $safe_name = 'estud_import_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . strtolower($ext);
-        $file_up   = XOOPS_ROOT_PATH . '/uploads/' . $safe_name;
+    $upload_err = (int) ($_FILES['userdata']['error'] ?? UPLOAD_ERR_NO_FILE);
+    if (UPLOAD_ERR_OK !== $upload_err) {
+        $message .= '檔案上傳失敗（錯誤代碼：' . $upload_err . '）。<br />';
+        return $main;
+    }
 
-        if (!move_uploaded_file($_FILES['userdata']['tmp_name'], $file_up)) {
-            copy($_FILES['userdata']['tmp_name'], $file_up);
-        }
+    $max_size = 10 * 1024 * 1024; // 10MB 上限
+    $size     = (int) ($_FILES['userdata']['size'] ?? 0);
+    if ($size <= 0 || $size > $max_size) {
+        $message .= '檔案大小異常或超過 10MB 上限。<br />';
+        return $main;
+    }
 
-        $main = '開始匯入 ' . htmlspecialchars($orig_name, ENT_QUOTES, 'UTF-8') . '<br>';
+    $tmp_name = (string) ($_FILES['userdata']['tmp_name'] ?? '');
+    if ('' === $tmp_name || !is_uploaded_file($tmp_name)) {
+        $message .= '無效的上傳檔案來源。<br />';
+        return $main;
+    }
 
+    $orig_name = basename((string) $_FILES['userdata']['name']);
+    $ext       = strtoupper(pathinfo($orig_name, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['XML', 'XLSX'], true)) {
+        $message .= '不支援的檔案格式，僅支援 XML 或 XLSX 檔案。<br />';
+        return $main;
+    }
+
+    // 驗證檔案表頭特徵（避免偽裝副檔名）
+    $fh     = @fopen($tmp_name, 'rb');
+    $header = $fh ? (string) fread($fh, 512) : '';
+    if ($fh) {
+        fclose($fh);
+    }
+    if ('XLSX' === $ext && 0 !== strncmp($header, "PK\x03\x04", 4)) {
+        $message .= '檔案內容非有效的 XLSX (Excel 2007+) 格式。<br />';
+        return $main;
+    }
+    if ('XML' === $ext && false === strpos($header, '<')) {
+        $message .= '檔案內容非有效的 XML 格式。<br />';
+        return $main;
+    }
+
+    $safe_name = 'estud_import_' . time() . '_' . bin2hex(random_bytes(8)) . '.' . strtolower($ext);
+    $file_up   = XOOPS_ROOT_PATH . '/uploads/' . $safe_name;
+
+    if (!move_uploaded_file($tmp_name, $file_up)) {
+        $message .= '無法儲存上傳檔案，請檢查 uploads 目錄權限。<br />';
+        return $main;
+    }
+
+    $main = '開始匯入 ' . htmlspecialchars($orig_name, ENT_QUOTES, 'UTF-8') . '<br>';
+
+    try {
         if ('XML' === $ext) {
             import_xml($file_up);
         } elseif ('XLSX' === $ext) {
             import_excel($file_up, 2007);
         }
-
+        // 把整資料庫中的資料匯整成記錄
+        do_statistics();
+    } finally {
         if (is_file($file_up)) {
             @unlink($file_up);
         }
-
-        // 把整資料庫中的資料匯整成記錄
-        do_statistics();
     }
 
     return $main;
@@ -116,15 +157,28 @@ function import_xml($file_up)
     $deny_personid   = !empty($xoopsModuleConfig['es_stud_deny_personid']);
     $dn_list         = stud_dn_list();
 
-    // 清空資料庫中學生資料
-    $sql = 'TRUNCATE TABLE ' . $xoopsDB->prefix('e_student');
-    $xoopsDB->queryF($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
+    // 預先讀入並阻擋 XXE（DOCTYPE / ENTITY 宣告）
+    $xml_raw = @file_get_contents($file_up);
+    if (false === $xml_raw || preg_match('/<!(?:DOCTYPE|ENTITY)\b/i', $xml_raw)) {
+        $message .= 'XML 檔案包含不安全的 DOCTYPE/ENTITY 宣告或無法讀取，已拒絕匯入。<br />';
+        return;
+    }
 
-    // 讀入 XML 檔案
-    $xmlDoc = new DOMDocument();
-    if (!$xmlDoc->load($file_up) || !$xmlDoc->documentElement) {
+    $prev_errors = libxml_use_internal_errors(true);
+    $xmlDoc      = new DOMDocument();
+    $loaded      = $xmlDoc->loadXML($xml_raw, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev_errors);
+
+    if (!$loaded || !$xmlDoc->documentElement || null !== $xmlDoc->doctype) {
         $message .= 'XML 檔案解析失敗，請確認檔案格式。<br />';
         return;
+    }
+
+    // 清空資料庫中學生資料（確認 XML 安全合法後才清空）
+    $sql = 'TRUNCATE TABLE ' . $xoopsDB->prefix('e_student');
+    if (!$xoopsDB->queryF($sql)) {
+        redirect_header($_SERVER['PHP_SELF'], 3, '清空舊資料失敗，請稍後再試。');
     }
     $x = $xmlDoc->documentElement;
 
@@ -213,7 +267,7 @@ function import_xml($file_up)
         }
 
         if (!$xoopsDB->queryF($sql)) {
-            $message .= htmlspecialchars('寫入失敗：' . $xoopsDB->error(), ENT_QUOTES, 'UTF-8') . '<br />';
+            $message .= htmlspecialchars("寫入學生資料失敗（{$stud_name}）。", ENT_QUOTES, 'UTF-8') . '<br />';
         }
     }
 }
@@ -228,7 +282,9 @@ function import_excel($file_up, $ver = 2007)
 
     // 清空資料庫中學生資料
     $sql = 'TRUNCATE TABLE ' . $xoopsDB->prefix('e_student');
-    $xoopsDB->queryF($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
+    if (!$xoopsDB->queryF($sql)) {
+        redirect_header($_SERVER['PHP_SELF'], 3, '清空舊資料失敗，請稍後再試。');
+    }
 
     $reader     = PHPExcel_IOFactory::createReader('Excel2007');
     $PHPExcel   = $reader->load($file_up);
@@ -304,7 +360,7 @@ function import_excel($file_up, $ver = 2007)
         }
 
         if (!$xoopsDB->queryF($sql)) {
-            $message .= htmlspecialchars('寫入失敗：' . $xoopsDB->error(), ENT_QUOTES, 'UTF-8') . '<br />';
+            $message .= htmlspecialchars("寫入學生資料失敗（{$stud_name}）。", ENT_QUOTES, 'UTF-8') . '<br />';
         }
     }
 }
@@ -325,15 +381,17 @@ switch ($op) {
 
 // 取得目前學生總人數
 $sql       = 'SELECT count(*) as students FROM ' . $xoopsDB->prefix('e_student');
-$result    = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-$data_list = $xoopsDB->fetchArray($result) ?: ['students' => 0];
+$result    = $xoopsDB->query($sql);
+$data_list = ($result ? $xoopsDB->fetchArray($result) : false) ?: ['students' => 0];
 
 // 取得人數統計記錄
 $recdata = [];
 $sql     = 'SELECT id, rec_time FROM ' . $xoopsDB->prefix('es_log') . " WHERE module = 'e_stud_import' ORDER BY rec_time DESC";
-$result  = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-while ($row = $xoopsDB->fetchArray($result)) {
-    $recdata[] = $row;
+$result  = $xoopsDB->query($sql);
+if ($result) {
+    while ($row = $xoopsDB->fetchArray($result)) {
+        $recdata[] = $row;
+    }
 }
 
 /*-----------秀出結果區--------------*/

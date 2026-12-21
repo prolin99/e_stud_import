@@ -22,7 +22,7 @@ if (!$xoopsUser) {
 }
 
 $teach_group_id = (int) ($xoopsModuleConfig['es_studs_teacher_group'] ?? 0);
-if (!in_array($teach_group_id, $xoopsUser->groups())) {
+if ($teach_group_id <= 0 || !in_array($teach_group_id, array_map('intval', (array) $xoopsUser->groups()), true)) {
     redirect_header(XOOPS_URL, 3, '教職員，才能使用！');
 }
 
@@ -42,9 +42,11 @@ if ('' !== $class_id) {
     $class_id_sql            = $xoopsDB->escape($class_id);
     $sql                     = 'SELECT class_id, class_sit_num, name FROM ' . $xoopsDB->prefix('e_student')
         . " WHERE class_id = '{$class_id_sql}' ORDER BY class_id, class_sit_num";
-    $result = $xoopsDB->query($sql) or redirect_header($_SERVER['PHP_SELF'], 3, $xoopsDB->error());
-    while ($stud = $xoopsDB->fetchArray($result)) {
-        $data['list'][] = $stud;
+    $result = $xoopsDB->query($sql);
+    if ($result) {
+        while ($stud = $xoopsDB->fetchArray($result)) {
+            $data['list'][] = $stud;
+        }
     }
 }
 

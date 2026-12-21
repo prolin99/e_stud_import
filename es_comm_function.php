@@ -69,9 +69,11 @@ function es_get_class_teacher_list()
     $class_id = [];
     $sql      = 'SELECT t.uid, t.class_id, u.name FROM ' . $xoopsDB->prefix('e_classteacher') . ' t, ' . $xoopsDB->prefix('users') . " u WHERE t.uid = u.uid AND t.class_id <> ''";
 
-    $result = $xoopsDB->query($sql) or die($sql . '<br>' . $xoopsDB->error());
-    while ($data_row = $xoopsDB->fetchArray($result)) {
-        $class_id[$data_row['class_id']] = $data_row['name'];
+    $result = $xoopsDB->query($sql);
+    if ($result) {
+        while ($data_row = $xoopsDB->fetchArray($result)) {
+            $class_id[$data_row['class_id']] = $data_row['name'];
+        }
     }
 
     return $class_id;

@@ -22,7 +22,7 @@ $email_show     = (int) ($xoopsModuleConfig['es_email_show'] ?? 0);
 $in_school      = false;
 
 // 學校成員時，全部顯示 EMAIL
-if ($xoopsUser && in_array($teach_group_id, $xoopsUser->groups())) {
+if ($xoopsUser && $teach_group_id > 0 && in_array($teach_group_id, array_map('intval', (array) $xoopsUser->groups()), true)) {
     $in_school = true;
 }
 

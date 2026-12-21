@@ -11,6 +11,9 @@ require_once dirname(dirname(dirname(__DIR__))) . '/include/cp_header.php';
 require_once dirname(__DIR__) . '/function.php';
 
 $xoopsLogger->activated = false;
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Cache-Control: no-store, no-cache, must-revalidate');
 
 $id      = Request::getInt('id', 0, 'GET');
 $content = '<p class="mod-empty">查無此筆人數統計記錄。</p>';

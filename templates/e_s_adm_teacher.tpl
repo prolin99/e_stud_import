@@ -324,7 +324,10 @@
             url: 'ajax_redisp_teacher.php',
             type: 'POST',
             dataType: 'json',
-            data: { mode: smode }
+            data: {
+                mode: smode,
+                XOOPS_TOKEN_REQUEST: estuToken
+            }
         }).done(function (res) {
             if (res && res.status === 'ok' && typeof res.html === 'string') {
                 $('#teacher_div').html(res.html);

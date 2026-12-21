@@ -224,7 +224,11 @@
 .mod-estud-admin .mod-chip-assigned {
     background-color: #4b5563;
     color: #ffffff;
-    cursor: default;
+    cursor: pointer;
+}
+
+.mod-estud-admin .mod-chip-assigned:hover {
+    background-color: #374151;
 }
 
 .mod-estud-admin .mod-chip-del {
