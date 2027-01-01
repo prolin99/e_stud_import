@@ -25,6 +25,9 @@
 
 【更新記錄】
  =================================================
+ 3.3.1 (2027-01-01)
+   1. 修正 xoops_version.php 的 release_date 日期格式為 YYYY/MM/DD（2027/01/01），消除後台「關於」頁於 moduleadmin.php 第 558 行產生的 Undefined array key 1、2 警告。
+
  3.3.0 (2026-12-24)
    1. 修正語系檔重複定義常數警告：移除 language/tchinese_utf8/admin.php 與 main.php 重複定義之常數。
    2. 修改更新時的錯誤，加入 update class 載入機制。
