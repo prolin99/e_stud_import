@@ -5,19 +5,27 @@
 // $Id:$
 // ------------------------------------------------------------------------- //
 
+//global $xoopsDB, $ES_classname_set, $ES_ClassName;
+
+if (!isset($xoopsDB) || !is_object($xoopsDB)) {
+    $xoopsDB = $GLOBALS['xoopsDB'] ?? null;
+}
+
 $ES_classname_set = '';
 $ES_ClassName     = [];
 
 // 取得自訂班級名稱設定
-$sql    = 'SELECT id, rec_time, message FROM ' . $xoopsDB->prefix('es_log') . " WHERE module = 'es_classname' ORDER BY rec_time DESC LIMIT 0, 1";
-$result = $xoopsDB->query($sql);
-if ($result) {
-    while ($row = $xoopsDB->fetchArray($result)) {
-        $ES_classname_set = (string) ($row['message'] ?? '');
+if ($xoopsDB) {
+    $sql    = 'SELECT id, rec_time, message FROM ' . $xoopsDB->prefix('es_log') . " WHERE module = 'es_classname' ORDER BY rec_time DESC LIMIT 0, 1";
+    $result = $xoopsDB->query($sql);
+    if ($result) {
+        while ($row = $xoopsDB->fetchArray($result)) {
+            $ES_classname_set = (string) ($row['message'] ?? '');
+        }
     }
-}
-if ('' !== trim($ES_classname_set)) {
-    $ES_ClassName = preg_split('/[,\s]+/', trim($ES_classname_set));
+    if ('' !== trim($ES_classname_set)) {
+        $ES_ClassName = preg_split('/[,\s]+/', trim($ES_classname_set));
+    }
 }
 
 // 取得班級使用名稱

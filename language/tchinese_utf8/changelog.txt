@@ -25,6 +25,12 @@
 
 【更新記錄】
  =================================================
+ 3.3.2 (2027-01-02)
+   1. 後台首頁改用標準 tadtools 類別（XoopsModules\Tadtools\FancyBox）載入 FancyBox 彈跳視窗，移除樣板（e_stud_adm_main.tpl）中硬寫的 JS/CSS 引用與重複初始化程式碼。
+   2. 後台「群組設定」（admin/group.php）與「級任設定」（admin/teacher_set.php）改用標準 tadtools 方式（Utility::get_jquery(true)）載入 jQuery UI，移除樣板（e_s_adm_group.tpl、e_s_adm_teacher.tpl）中硬寫的 jquery-ui.js 引用。
+   3. 修正 xoops_version.php 與 modinfo.php 中含小寫字母的偏好設定語系常數（_MI_ESTUDENTS_CONFIG_STUD_DOWN / _MI_ESTUDENTS_CONFIG_DESC_STUD_DOWN）改為全大寫，符合 XOOPS 2.7.7 system_language_label() 驗證規則。
+   4. 修正 es_comm_function.php 未宣告 global $xoopsDB、$ES_classname_set、$ES_ClassName，導致被其他模組（如 es_exam）於函式內引入時產生 Call to a member function prefix() on null 錯誤。
+
  3.3.1 (2027-01-01)
    1. 修正 xoops_version.php 的 release_date 日期格式為 YYYY/MM/DD（2027/01/01），消除後台「關於」頁於 moduleadmin.php 第 558 行產生的 Undefined array key 1、2 警告。
 

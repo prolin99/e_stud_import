@@ -1,5 +1,3 @@
-<script src="<{$xoops_url}>/modules/tadtools/jquery/ui/jquery-ui.js"></script>
-
 <div class="container-fluid mod-estud-admin">
     <div class="mod-page-header">
         <h1 class="mod-page-title">級任設定</h1>

@@ -68,9 +68,6 @@ $objPHPExcel = new PHPExcel();
 $objPHPExcel->setActiveSheetIndex(0);
 $objActSheet = $objPHPExcel->getActiveSheet();
 $objActSheet->setTitle('班級統計表');
-
-$objBorder = $objActSheet->getDefaultStyle()->getBorders();
-$objBorder->getBottom()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
 $objActSheet->getDefaultRowDimension()->setRowHeight(15);
 
 $row = 1;

@@ -5,6 +5,7 @@
 // $Id:$
 // ------------------------------------------------------------------------- //
 use Xmf\Request;
+use XoopsModules\Tadtools\FancyBox;
 
 /*-----------引入檔案區--------------*/
 $xoopsOption['template_main'] = 'e_stud_adm_main.tpl';
@@ -401,5 +402,9 @@ $xoopsTpl->assign('c_year', $c_year);
 $xoopsTpl->assign('message', $message);
 $xoopsTpl->assign('import_main', $main);
 $xoopsTpl->assign('es_stud_stud_dn', (string) ($xoopsModuleConfig['es_stud_stud_dn'] ?? ''));
+
+$fancybox = new FancyBox('.viewlog_fancy', '60%', '75%');
+$fancybox->set_type('iframe');
+$fancybox->render(false);
 
 include_once __DIR__ . '/footer.php';

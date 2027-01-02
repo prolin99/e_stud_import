@@ -5,6 +5,7 @@
 // $Id:$
 // ------------------------------------------------------------------------- //
 use Xmf\Request;
+use XoopsModules\Tadtools\Utility;
 
 /*-----------引入檔案區--------------*/
 $xoopsOption['template_main'] = 'e_s_adm_teacher.tpl';
@@ -124,6 +125,7 @@ $data['class_teach']   = $class_teach;
 $data['teacher_class'] = $teacher_class;
 
 /*-----------秀出結果區--------------*/
+Utility::get_jquery(true);
 $xoopsTpl->assign('data', $data);
 $xoopsTpl->assign('ES_classname_set', $ES_classname_set);
 

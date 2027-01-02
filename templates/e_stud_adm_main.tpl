@@ -1,6 +1,3 @@
-<script src="<{$xoops_url}>/modules/tadtools/fancyBox/source/jquery.fancybox.js?v=2.1.4"></script>
-<link rel="stylesheet" href="<{$xoops_url}>/modules/tadtools/fancyBox/source/jquery.fancybox.css?v=2.1.4" media="screen">
-
 <div class="container-fluid mod-estud-admin">
     <div class="mod-page-header">
         <h1 class="mod-page-title">學生資料匯入與人數統計</h1>
@@ -111,19 +108,6 @@
         var $bar = $('#ajax_status');
         $bar.removeClass('is-ok is-error').addClass('is-visible ' + (isError ? 'is-error' : 'is-ok')).text(msg);
     }
-
-    $(document).ready(function () {
-        if ($.fn.fancybox) {
-            $('.viewlog_fancy').fancybox({
-                fitToView: true,
-                width: '60%',
-                height: '75%',
-                autoSize: false,
-                closeClick: false,
-                type: 'iframe'
-            });
-        }
-    });
 
     $(document).on('click', '.del', function () {
         var $btn = $(this);

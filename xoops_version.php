@@ -8,7 +8,7 @@
 //---基本設定---//
 $modversion['name'] = _MI_ESTUDENTS_NAME;			//模組名稱
 #$modversion['version']	= '2.67';				//模組版次
-$modversion['version'] = ($_SESSION['xoops_version'] ?? 0) >= 20511 ? '3.3.0-Stable' : '3.3';
+$modversion['version'] = ($_SESSION['xoops_version'] ?? 0) >= 20511 ? '3.3.2-Stable' : '3.32';
 
 $modversion['author'] = _MI_ESTUDENTS_AUTHOR;			//模組作者
 $modversion['description'] = _MI_ESTUDENTS_DESC;		//模組說明
@@ -20,7 +20,7 @@ $modversion['dirname'] = basename(dirname(__FILE__));		//模組目錄名稱
 
 //---模組狀態資訊---//
 //$modversion['status_version'] = '0.8';
-$modversion['release_date'] = '2027/01/01';
+$modversion['release_date'] = '2027/01/02';
 $modversion['module_website_url'] = 'https://github.com/prolin99/e_stud_import';
 $modversion['module_website_name'] = 'prolin';
 $modversion['module_status'] = 'release';
@@ -173,8 +173,8 @@ $modversion['config'][$i]['default'] = '可以圈選兩名！' ;
 $i++ ;
 //偏好設定
 $modversion['config'][$i]['name'] = 'es_stud_stud_dn';
-$modversion['config'][$i]['title']   = '_MI_ESTUDENTS_CONFIG_stud_down';
-$modversion['config'][$i]['description'] = '_MI_ESTUDENTS_CONFIG_DESC_stud_down';
+$modversion['config'][$i]['title']   = '_MI_ESTUDENTS_CONFIG_STUD_DOWN';
+$modversion['config'][$i]['description'] = '_MI_ESTUDENTS_CONFIG_DESC_STUD_DOWN';
 $modversion['config'][$i]['formtype']    = 'textarea';
 $modversion['config'][$i]['valuetype']   = 'text';
 $modversion['config'][$i]['default'] = '' ;

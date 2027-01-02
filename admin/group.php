@@ -5,6 +5,8 @@
 // $Id:$
 // ------------------------------------------------------------------------- //
 
+use XoopsModules\Tadtools\Utility;
+
 /*-----------引入檔案區--------------*/
 $xoopsOption['template_main'] = 'e_s_adm_group.tpl';
 include_once __DIR__ . '/header.php';
@@ -50,6 +52,7 @@ $data['user_staff_job'] = $user_staff_job;
 $data['staff_user_id']  = $staff_user_id;
 
 /*-----------秀出結果區--------------*/
+Utility::get_jquery(true);
 $xoopsTpl->assign('data', $data);
 
 include_once __DIR__ . '/footer.php';

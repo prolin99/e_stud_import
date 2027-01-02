@@ -63,12 +63,6 @@ $objPHPExcel = new PHPExcel();
 $objPHPExcel->setActiveSheetIndex(0);
 $objActSheet = $objPHPExcel->getActiveSheet();
 $objActSheet->setTitle('班級名冊');
-
-$objBorder = $objActSheet->getDefaultStyle()->getBorders();
-$objBorder->getBottom()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
-$objBorder->getLeft()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
-$objBorder->getRight()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
-$objBorder->getTop()->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN)->getColor()->setRGB('000000');
 $objActSheet->getDefaultRowDimension()->setRowHeight(15);
 
 $row       = 0;
